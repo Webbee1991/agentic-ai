@@ -104,6 +104,30 @@ model.save("cifar100_model.keras")
 model = load_model("cifar100_model.keras")
 
 
+# I am matching each label from 0 to 99 with its CIFAR-100 category
+class_names = [
+    "Apple", "Aquarium fish", "Baby", "Bear", "Beaver",
+    "Bed", "Bee", "Beetle", "Bicycle", "Bottle",
+    "Bowl", "Boy", "Bridge", "Bus", "Butterfly",
+    "Camel", "Can", "Castle", "Caterpillar", "Cattle",
+    "Chair", "Chimpanzee", "Clock", "Cloud", "Cockroach",
+    "Couch", "Crab", "Crocodile", "Cup", "Dinosaur",
+    "Dolphin", "Elephant", "Flatfish", "Forest", "Fox",
+    "Girl", "Hamster", "House", "Kangaroo", "Keyboard",
+    "Lamp", "Lawn mower", "Leopard", "Lion", "Lizard",
+    "Lobster", "Man", "Maple tree", "Motorcycle", "Mountain",
+    "Mouse", "Mushroom", "Oak tree", "Orange", "Orchid",
+    "Otter", "Palm tree", "Pear", "Pickup truck", "Pine tree",
+    "Plain", "Plate", "Poppy", "Porcupine", "Possum",
+    "Rabbit", "Raccoon", "Ray", "Road", "Rocket",
+    "Rose", "Sea", "Seal", "Shark", "Shrew",
+    "Skunk", "Skyscraper", "Snail", "Snake", "Spider",
+    "Squirrel", "Streetcar", "Sunflower", "Sweet pepper", "Table",
+    "Tank", "Telephone", "Television", "Tiger", "Tractor",
+    "Train", "Trout", "Tulip", "Turtle", "Wardrobe",
+    "Whale", "Willow tree", "Wolf", "Woman", "Worm",
+]
+
 # I am giving one test image to my model for prediction
 
 img = X_test[0]
@@ -111,13 +135,17 @@ img_array = img.reshape(1, 32, 32, 3)
 
 prediction = model.predict(img_array)
 
-predicted_label = np.argmax(prediction)
+actual_label = int(y_test[0][0])
+predicted_label = int(np.argmax(prediction[0]))
 
 
 # Comparing my predicted label with the actual label
 
 plt.imshow(img)
+plt.title(f"Actual: {class_names[actual_label]} | Predicted: {class_names[predicted_label]}")
 plt.show()
 
-print("Actual Label:", y_test[0][0])
+print("Actual Label:", actual_label)
+print("Actual Category:", class_names[actual_label])
 print("Predicted Label:", predicted_label)
+print("Predicted Category:", class_names[predicted_label])
