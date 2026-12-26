@@ -1,112 +1,21 @@
-# I am importing the required libraries
+from pathlib import Path
 
-import numpy as np
 import matplotlib.pyplot as plt
-
+import numpy as np
+from tensorflow import keras
+from tensorflow.keras import layers
 from tensorflow.keras.datasets import cifar100
-from tensorflow.keras.models import Sequential, load_model
-from tensorflow.keras.layers import Input, Conv2D, MaxPooling2D, Flatten, Dense, Dropout
-from tensorflow.keras.callbacks import EarlyStopping
+
+keras.backend.clear_session()
+keras.utils.set_random_seed(42)
+
+(X_train, y_train), (X_test, y_test) = cifar100.load_data(label_mode="fine")
+y_train = y_train.reshape(-1)
+y_test = y_test.reshape(-1)
 
 
-# Now I am loading the CIFAR-100 dataset with 100 categories
-
-(X_train, y_train), (X_test, y_test) = cifar100.load_data(label_mode='fine')
-
-print("X_train:", X_train.shape)
-print("y_train:", y_train.shape)
-print("X_test:", X_test.shape)
-print("y_test:", y_test.shape)
-
-
-# Converting the pixel values from 0-255 to 0-1
-
-X_train = X_train.astype('float32') / 255.0
-X_test = X_test.astype('float32') / 255.0
-
-
-# I am checking one image from my training dataset
-
-plt.imshow(X_train[0])
-plt.title(y_train[0][0])
-plt.show()
-
-
-# Now I am creating my CNN model to classify 100 categories
-
-model = Sequential([
-    Input(shape=(32, 32, 3)),
-
-    Conv2D(32, (3, 3), activation='relu', padding='same'),
-    MaxPooling2D((2, 2)),
-
-    Conv2D(64, (3, 3), activation='relu', padding='same'),
-    MaxPooling2D((2, 2)),
-
-    Conv2D(128, (3, 3), activation='relu', padding='same'),
-    MaxPooling2D((2, 2)),
-
-    Flatten(),
-    Dense(128, activation='relu'),
-    Dropout(0.3),
-    Dense(100, activation='softmax')
-])
-
-model.summary()
-
-
-# I am compiling my CNN model before training
-
-model.compile(
-    optimizer='adam',
-    loss='sparse_categorical_crossentropy',
-    metrics=['accuracy']
-)
-
-
-# I want to stop training if my validation loss is not improving
-
-early_stop = EarlyStopping(
-    monitor='val_loss',
-    patience=5,
-    restore_best_weights=True
-)
-
-
-# Now I am training my model and keeping 10% of the data for validation
-
-history = model.fit(
-    X_train,
-    y_train,
-    epochs=30,
-    batch_size=64,
-    validation_split=0.1,
-    callbacks=[early_stop]
-)
-
-
-# Checking how well my trained model performs on test images
-
-test_loss, test_accuracy = model.evaluate(X_test, y_test)
-
-print("Test Loss:", test_loss)
-print("Test Accuracy:", test_accuracy)
-print("Accuracy Percentage:", test_accuracy * 100)
-
-
-# Saving my trained CNN model for future use
-
-model.save("cifar100_model.keras")
-
-
-# Loading my saved model
-
-model = load_model("cifar100_model.keras")
-
-
-# I am matching each label from 0 to 99 with its CIFAR-100 category
 class_names = [
-    "Apple", "Aquarium fish", "Baby", "Bear", "Beaver",
+    "Apple", "Aquarium Fish", "Baby", "Bear", "Beaver",
     "Bed", "Bee", "Beetle", "Bicycle", "Bottle",
     "Bowl", "Boy", "Bridge", "Bus", "Butterfly",
     "Camel", "Can", "Castle", "Caterpillar", "Cattle",
@@ -114,38 +23,103 @@ class_names = [
     "Couch", "Crab", "Crocodile", "Cup", "Dinosaur",
     "Dolphin", "Elephant", "Flatfish", "Forest", "Fox",
     "Girl", "Hamster", "House", "Kangaroo", "Keyboard",
-    "Lamp", "Lawn mower", "Leopard", "Lion", "Lizard",
-    "Lobster", "Man", "Maple tree", "Motorcycle", "Mountain",
-    "Mouse", "Mushroom", "Oak tree", "Orange", "Orchid",
-    "Otter", "Palm tree", "Pear", "Pickup truck", "Pine tree",
+    "Lamp", "Lawn Mower", "Leopard", "Lion", "Lizard",
+    "Lobster", "Man", "Maple Tree", "Motorcycle", "Mountain",
+    "Mouse", "Mushroom", "Oak Tree", "Orange", "Orchid",
+    "Otter", "Palm Tree", "Pear", "Pickup Truck", "Pine Tree",
     "Plain", "Plate", "Poppy", "Porcupine", "Possum",
     "Rabbit", "Raccoon", "Ray", "Road", "Rocket",
     "Rose", "Sea", "Seal", "Shark", "Shrew",
     "Skunk", "Skyscraper", "Snail", "Snake", "Spider",
-    "Squirrel", "Streetcar", "Sunflower", "Sweet pepper", "Table",
+    "Squirrel", "Streetcar", "Sunflower", "Sweet Pepper", "Table",
     "Tank", "Telephone", "Television", "Tiger", "Tractor",
     "Train", "Trout", "Tulip", "Turtle", "Wardrobe",
-    "Whale", "Willow tree", "Wolf", "Woman", "Worm",
+    "Whale", "Willow Tree", "Wolf", "Woman", "Worm",
 ]
 
-# I am giving one test image to my model for prediction
 
-img = X_test[0]
-img_array = img.reshape(1, 32, 32, 3)
+def conv_block(filters, dropout_rate):
+    return keras.Sequential([
+        layers.Conv2D(filters, 3, padding="same", use_bias=False),
+        layers.BatchNormalization(),
+        layers.Activation("relu"),
+        layers.Conv2D(filters, 3, padding="same", use_bias=False),
+        layers.BatchNormalization(),
+        layers.Activation("relu"),
+        layers.MaxPooling2D(pool_size=2),
+        layers.Dropout(dropout_rate)
+    ], name=f"block_{filters}")
 
-prediction = model.predict(img_array)
+model = keras.Sequential([
+    keras.Input(shape=(32, 32, 3)),
+    layers.Rescaling(1.0 / 255.0),
+    layers.RandomFlip("horizontal"),
+    layers.RandomTranslation(0.08, 0.08, interpolation="nearest"),
 
-actual_label = int(y_test[0][0])
-predicted_label = int(np.argmax(prediction[0]))
+    conv_block(32, 0.10),
+    conv_block(64, 0.15),
+    conv_block(128, 0.20),
+
+    layers.Conv2D(256, 3, padding="same", use_bias=False),
+    layers.BatchNormalization(),
+    layers.Activation("relu"),
+    layers.GlobalAveragePooling2D(),
+    layers.Dropout(0.30),
+    layers.Dense(100, activation="softmax")
+], name="fresh_cifar100")
 
 
-# Comparing my predicted label with the actual label
+model_file = "cifar100_fresh.keras"
 
-plt.imshow(img)
-plt.title(f"Actual: {class_names[actual_label]} | Predicted: {class_names[predicted_label]}")
-plt.show()
+if not Path(model_file).is_file():
+    model.compile(
+        optimizer=keras.optimizers.Adam(learning_rate=0.001),
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"]
+    )
 
-print("Actual Label:", actual_label)
-print("Actual Category:", class_names[actual_label])
-print("Predicted Label:", predicted_label)
-print("Predicted Category:", class_names[predicted_label])
+    callbacks = [
+        keras.callbacks.ModelCheckpoint(
+            model_file, monitor="val_accuracy", mode="max", save_best_only=True
+        ),
+        keras.callbacks.ReduceLROnPlateau(
+            monitor="val_loss", factor=0.5, patience=3, min_lr=0.00001
+        ),
+        keras.callbacks.EarlyStopping(
+            monitor="val_accuracy", mode="max", patience=10
+        )
+    ]
+
+    history = model.fit(
+        X_train, y_train,
+        validation_split=0.1,
+        epochs=50,
+        batch_size=64,
+        callbacks=callbacks,
+        verbose=2
+    )
+
+model = keras.models.load_model(model_file)
+
+
+test_loss, test_accuracy = model.evaluate(X_test, y_test, batch_size=64, verbose=0)
+print(f"Test accuracy: {test_accuracy:.2%}")
+
+
+def show_prediction(index):
+    if not 0 <= index < len(X_test):
+        raise ValueError("Choose a test image from 0 to 9999.")
+
+    scores = model.predict(X_test[index:index + 1], verbose=0)[0]
+    actual = y_test[index]
+    predicted = np.argmax(scores)
+
+    plt.figure(figsize=(4, 4))
+    plt.imshow(X_test[index], interpolation="nearest")
+    plt.title(f"Actual: {class_names[actual]}\n"
+              f"Predicted: {class_names[predicted]} ({scores[predicted]:.1%})")
+    plt.axis("off")
+    plt.show()
+
+
+show_prediction(0)
